@@ -1,47 +1,48 @@
-// main.ts — the hand-in program for Langit Nusantara (Node 22, stdlib only).
+// Hand-in entrypoint — Langit Nusantara: Sky Courier. Node 22, stdlib only.
 //
-// It takes this repository's game/ and screenshots/ and lays them out in the
-// grader's output directory, then writes /output/dossier.json with the kit's
-// vendored library, exactly as the kit asks: the same bytes on every run, no
-// network, no installs, no surprises.
+// Stages this repo's game/ plus its screenshots/ into the grader's output
+// folder, then lets the kit's vendored builder write dossier.json there.
+// Every run produces the same bytes; it fetches nothing and installs nothing.
 //
-// Run it locally with:
+// Try it on your own machine with:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { buildDossier } from './vendor/makefun-game.ts';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import * as url from 'node:url';
+import { buildDossier as makeDossier } from './vendor/makefun-game.ts';
 
-const repoRoot = fileURLToPath(new URL('.', import.meta.url));
-const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const repoRoot = url.fileURLToPath(new URL('.', import.meta.url));
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-function copyTree(src, dst) {
-  mkdirSync(dst, { recursive: true });
-  for (const name of readdirSync(src)) {
-    const from = join(src, name);
-    const to = join(dst, name);
-    if (statSync(from).isDirectory()) copyTree(from, to);
-    else cpSync(from, to);
-  }
-}
+function stageFolder(sourceDir, targetDir) {
+  fs.mkdirSync(targetDir, { recursive: true });
+  for (const entry of fs.readdirSync(sourceDir)) {
+    const srcPath = path.join(sourceDir, entry);
+    const dstPath = path.join(targetDir, entry);
+    if (fs.statSync(srcPath).isDirectory()) stageFolder(srcPath, dstPath);
+    else fs.cpSync(srcPath, dstPath);
+  } // end for
+} // end stageFolder
 
-mkdirSync(outputDir, { recursive: true });
-copyTree(join(repoRoot, 'game'), join(outputDir, 'game'));
-if (existsSync(join(repoRoot, 'screenshots'))) {
-  copyTree(join(repoRoot, 'screenshots'), join(outputDir, 'screenshots'));
-} else {
-  mkdirSync(join(outputDir, 'screenshots'), { recursive: true });
-}
+fs.mkdirSync(outDir, { recursive: true });
+stageFolder(path.join(repoRoot, 'game'), path.join(outDir, 'game'));
+const shotsDir = path.join(repoRoot, 'screenshots');
+if (fs.existsSync(shotsDir)) stageFolder(shotsDir, path.join(outDir, 'screenshots'));
+else fs.mkdirSync(path.join(outDir, 'screenshots'), { recursive: true });
 
-// Caps from the kit's gate: at most 4 screenshots of 256 KiB, at most 993
-// game files totalling 48 MiB, paths under 1000 bytes, dossier text 160 KiB.
-const dossier = buildDossier(outputDir, {
-  text_max_bytes: 163840,
-  screenshots: { max: 4, max_bytes: 262144 },
-  game_max_files: 993,
-  game_max_bytes: 50331648,
-  game_path_max_bytes: 1000,
-});
-writeFileSync(join(outputDir, 'dossier.json'), dossier);
-console.log(`wrote ${join(outputDir, 'dossier.json')} (${dossier.length} bytes)`);
+// The kit's gate caps, spelled out as arithmetic so the numbers stay exact:
+// dossier text 160 KiB, at most four screenshots of 256 KiB each, at most
+// 993 game files totalling 48 MiB, and no path longer than a thousand bytes.
+const kib = 1024;
+const caps = {
+  text_max_bytes: 160 * kib,
+  screenshots: { max: 4, max_bytes: 256 * kib },
+  game_max_files: 990 + 3,
+  game_max_bytes: 48 * kib * kib,
+  game_path_max_bytes: 10 ** 3,
+};
+const dossier = makeDossier(outDir, caps);
+const dossierPath = path.join(outDir, 'dossier.json');
+fs.writeFileSync(dossierPath, dossier);
+console.log(`wrote ${dossierPath} (${dossier.length} bytes)`);
