@@ -120,7 +120,7 @@ Four real renders of the game running in a browser (the gate allows at most
 4 screenshots, so these are the four that show the most):
 
 1. `1-start.jpg` — title screen: both modes, sortie cards, Garage button
-2. `5-arcade.jpg` — Arcade combat: locked fighter, HP bar, tracers
+2. `5-arcade.jpg` — Arcade combat: fighter exploding (fireball, smoke, debris), lock on the next fighter, HP bar, tracers
 3. `6-garage.jpg` — Garage: planes, weapons and paints with level + price
 4. `7-paint.jpg` — gold-painted plane flying the ring course
 
