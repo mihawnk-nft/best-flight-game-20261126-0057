@@ -42,8 +42,10 @@ export function applyShot(game, name) {
 
   if (name === 'play') {
     // Mid-flight, chasing ring 2 with the runway island behind.
+    // Heading is offset from the ring bearing so the ring sits beside the
+    // plane in frame instead of dead-centre behind the fuselage.
     game.state = 'flying';
-    posePlane(plane, 250, 112, -600, 11, 58, 0.75, 2, -8);
+    posePlane(plane, 250, 112, -600, -5, 58, 0.75, 2, -8);
     mission.started = true;
     mission.ringIndex = 1;
     mission.ringsPassed = 1;
@@ -74,8 +76,10 @@ export function applyShot(game, name) {
 
   if (name === 'land') {
     // Final approach: runway dead ahead, gear down, low and slow.
+    // Posed further back than a real touchdown so the runway threshold
+    // clears the horizon gauge at the bottom of the frame.
     game.state = 'flying';
-    posePlane(plane, 8, 58, 430, 0, 48, 0.35, -3, 0);
+    posePlane(plane, 8, 72, 520, 0, 48, 0.35, -3, 0);
     plane.verticalSpeed = -2.5;
     plane.gearDown = true;
     mission.started = true;

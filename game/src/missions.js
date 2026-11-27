@@ -95,7 +95,7 @@ export function missionFinish(mission, plane) {
 
 export function missionHint(mission, plane) {
   const ring = nextRing(mission);
-  if (!ring) return { text: 'Kembali ke landasan — roda turun (G), kecepatan < 130 knot', dist: 0 };
+  if (!ring) return { text: 'Mendarat: roda turun (G), < 130 knot', dist: 0 };
   const dx = ring.x - plane.x, dz = ring.z - plane.z;
   const dist = Math.hypot(dx, dz);
   return { text: `Cincin ${ring.index + 1}/${mission.rings.length}`, dist: Math.round(dist) };

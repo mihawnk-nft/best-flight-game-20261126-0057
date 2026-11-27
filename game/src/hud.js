@@ -104,6 +104,13 @@ function drawTape(ctx, x, y, value, unit, ticks, format) {
   ctx.fillText(format(value), x, y + 5);
   ctx.fillStyle = '#9fd4ef';
   ctx.font = 'bold 11px sans-serif';
+  // Dark chip behind the unit label so it stays readable over bright clouds.
+  const unitW = ctx.measureText(unit).width;
+  ctx.fillStyle = 'rgba(8,20,32,0.55)';
+  ctx.beginPath();
+  ctx.roundRect(x - unitW / 2 - 6, y - 130, unitW + 12, 16, 4);
+  ctx.fill();
+  ctx.fillStyle = '#9fd4ef';
   ctx.fillText(unit, x, y - 118);
 }
 
@@ -326,13 +333,16 @@ export function drawHud(ctx, game, W, H, now) {
     ctx.fillText(mission.message, W / 2, 141);
     ctx.restore();
   }
-  // Bottom-right hint.
-  ctx.save();
-  ctx.fillStyle = 'rgba(223,242,255,0.75)';
-  ctx.font = '11px sans-serif';
-  ctx.textAlign = 'right';
-  ctx.fillText('W/S throttle • Panah / mouse kemudi • G roda • P jeda • M suara', W - 16, H - 12);
-  ctx.restore();
+  // Bottom-right hint — not on the title screen (it lists its own controls
+  // and the hint would collide with the credit line at the bottom).
+  if (game.state !== 'title') {
+    ctx.save();
+    ctx.fillStyle = 'rgba(223,242,255,0.75)';
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('W/S throttle • Panah / mouse kemudi • G roda • P jeda • M suara', W - 16, H - 12);
+    ctx.restore();
+  }
 }
 
 export function drawTitle(ctx, game, W, H, selected) {
@@ -392,7 +402,9 @@ export function drawTitle(ctx, game, W, H, selected) {
   ctx.fillText('Mendaratlah di landasan dengan pelan dan lurus — pendaratan keras di laut atau darat berarti jatuh.', W / 2, 560);
   ctx.fillStyle = 'rgba(223,242,255,0.6)';
   ctx.font = '12px sans-serif';
-  ctx.fillText('Game orisinal — dibuat untuk kompetisi make.fun "Make the best flight game".', W / 2, H - 24);
+  // y=610: the free band between the control lines (560) and the horizon
+  // gauge panel (top 638) — the old H-24 sat exactly on the HORIZON label.
+  ctx.fillText('Game orisinal — dibuat untuk kompetisi make.fun "Make the best flight game".', W / 2, 610);
   ctx.restore();
 }
 

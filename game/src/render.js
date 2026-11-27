@@ -304,9 +304,10 @@ function drawRings(ctx, camera, W, H, mission, time) {
       ctx.lineWidth = Math.max(1, 5 * scale * 0.12);
     } else if (isNext) {
       ctx.shadowColor = '#ffb400';
-      ctx.shadowBlur = 22;
+      ctx.shadowBlur = 28;
       ctx.strokeStyle = '#ffcf3d';
-      ctx.lineWidth = Math.max(3, 10 * scale * 0.16);
+      // Distant rings must stay readable: a 3px stroke at 350 m is a hairline.
+      ctx.lineWidth = Math.max(5, 12 * scale * 0.16);
     } else {
       ctx.strokeStyle = 'rgba(87,230,255,0.9)';
       ctx.lineWidth = Math.max(2, 7 * scale * 0.15);
