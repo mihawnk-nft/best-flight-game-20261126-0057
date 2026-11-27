@@ -5,7 +5,13 @@ import { terrainHeight, isLandingZone, RUNWAY } from './world.js';
 
 const DEG = Math.PI / 180;
 
-export function createPlane() {
+export function createPlane(stats = null) {
+  // `stats` comes from the garage's selected plane (planeStats()). With no
+  // stats the plane is the stock Cendrawasih-1 — exactly the old numbers, so
+  // Courier mode flies identically to before the garage existed.
+  const s = stats || {};
+  const topSpeed = s.topSpeed ?? CONFIG.maxSpeed;
+  const thrust = s.thrust ?? CONFIG.maxThrustAccel;
   return {
     // Position (m) and attitude (deg). Heading 0 = north (-Z), 90 = east (+X).
     x: 0, y: RUNWAY.elevation + CONFIG.gearHeight, z: RUNWAY.length / 2 - 40,
@@ -13,7 +19,14 @@ export function createPlane() {
     speed: 0, // m/s along the nose
     verticalSpeed: 0,
     throttle: 0,
-    fuel: CONFIG.fuelCapacity,
+    fuel: s.fuelCapacity ?? CONFIG.fuelCapacity,
+    fuelCapacity: s.fuelCapacity ?? CONFIG.fuelCapacity,
+    topSpeed,
+    thrust,
+    // drag is tuned so level-flight terminal speed is ~topSpeed.
+    drag: s.drag ?? (thrust / (topSpeed * topSpeed)),
+    hp: s.maxHp ?? 100,
+    maxHp: s.maxHp ?? 100,
     gearDown: true,
     onGround: true,
     engineOut: false,
@@ -69,12 +82,17 @@ export function stepPlane(plane, input, dt) {
   plane.heading = (plane.heading + turnRate * dt / DEG + 360) % 360;
 
   // Speed: thrust minus drag, plus a gravity component on the flight path.
-  const thrust = plane.throttle * CONFIG.maxThrustAccel * (plane.onGround ? 1.15 : 1);
-  const drag = CONFIG.dragCoefficient * plane.speed * plane.speed;
+  const thrust = plane.throttle * plane.thrust * (plane.onGround ? 1.15 : 1);
+  const drag = plane.drag * plane.speed * plane.speed;
   const slope = CONFIG.gravity * Math.sin(plane.pitch * DEG);
   let accel = thrust - drag - slope;
   if (plane.onGround && input.brake) accel -= 14;
   plane.speed = Math.max(0, plane.speed + accel * dt);
+  // Level-flight speed cap at the plane's top speed (diving can exceed it).
+  // Stock plane: terminal speed ~93.5 < 96, so this never binds in Courier.
+  if (plane.speed > plane.topSpeed && plane.pitch < 5 && !plane.onGround) {
+    plane.speed = plane.topSpeed;
+  }
 
   // Lift: enough to fly above stall speed; below it the wing gives up.
   plane.stalled = plane.speed < CONFIG.stallSpeed && !plane.onGround;

@@ -4,6 +4,8 @@
 import { CONFIG } from './config.js';
 import { createMission, missionStart } from './missions.js';
 import { createPlane } from './physics.js';
+import { createArcade } from './arcade.js';
+import { paintById } from './garage.js';
 
 function posePlane(plane, x, y, z, heading, speed, throttle, pitch, roll) {
   plane.x = x; plane.y = y; plane.z = z;
@@ -30,6 +32,8 @@ export function applyShot(game, name) {
     // Parked on the runway, title screen over the world.
     game.state = 'title';
     game.selected = 0;
+    game.mode = 'courier';
+    game.coins = 350;
     plane.x = 0;
     plane.y = 6 + CONFIG.gearHeight;
     plane.z = 230;
@@ -37,6 +41,85 @@ export function applyShot(game, name) {
     plane.speed = 0;
     plane.throttle = 0;
     plane.onGround = true;
+    return;
+  }
+
+  if (name === 'arcade') {
+    // Arcade combat: wave 1 in progress, three enemies ahead, the middle one
+    // locked, tracers in the air, HP bar showing a hit taken.
+    game.state = 'flying';
+    game.mode = 'arcade';
+    game.coins = 350;
+    posePlane(plane, 0, 140, 100, 0, 62, 0.8, 1, -4);
+    plane.hp = 82;
+    const arcade = createArcade();
+    arcade.waveState = 'fighting';
+    arcade.wave = 0;
+    arcade.score = 150;
+    arcade.coins = 50;
+    arcade.kills = 1;
+    arcade.message = 'Drone jatuh! +100  •  +25 koin';
+    arcade.messageUntil = 103;
+    const mk = (type, x, y, z, heading) => ({
+      type, x, y, z, heading,
+      speed: type === 'fighter' ? 52 : 38,
+      hp: type === 'fighter' ? 4 : 2, maxHp: type === 'fighter' ? 4 : 2,
+      weavePhase: 0, weaveAmp: 12, fireTimer: 3, alive: true, hitFlash: 0,
+    });
+    arcade.enemies = [
+      mk('drone', -130, 150, -40, 180),
+      mk('fighter', 90, 150, -120, 175),
+      mk('drone', 200, 170, -220, 185),
+    ];
+    arcade.enemies[1].hp = 2; // fighter already hit once — HP ticks show
+    arcade.lock = arcade.enemies[1];
+    arcade.bullets = [
+      { x: 0, y: 141, z: -40, vx: 0, vy: 0, vz: -220, life: 2, damage: 1, kind: 'bullet', target: null },
+      { x: 6, y: 140, z: -110, vx: 0, vy: 0, vz: -220, life: 2, damage: 1, kind: 'bullet', target: null },
+    ];
+    arcade.ebullets = [
+      { x: -40, y: 148, z: -120, vx: 4, vy: -1, vz: 45, life: 5 },
+    ];
+    game.arcade = arcade;
+    return;
+  }
+
+  if (name === 'garage') {
+    // Garage with a mid-progress save: two planes, two weapons, three paints
+    // owned; Elang Laut + Senapan Mesin + Emas selected; 1.250 coins.
+    game.state = 'garage';
+    game.coins = 1250;
+    game.garage = {
+      planesOwned: ['cendrawasih', 'elang-laut'],
+      weaponsOwned: ['meriam', 'senapan'],
+      paintsOwned: ['merah-putih', 'biru-langit', 'emas'],
+      plane: 'elang-laut',
+      weapon: 'senapan',
+      paint: 'emas',
+    };
+    game.paint = paintById('emas');
+    game.garageSel = { section: 0, index: 1 };
+    game.garageMsg = '';
+    return;
+  }
+
+  if (name === 'paint') {
+    // Gold-painted plane mid-flight (Courier, ring 2 ahead) — the paint is
+    // visible on the wings, fin and cheatline.
+    game.state = 'flying';
+    game.mode = 'courier';
+    game.coins = 1250;
+    game.garage.paint = 'emas';
+    game.paint = paintById('emas');
+    posePlane(plane, 250, 112, -600, -5, 58, 0.75, 2, -8);
+    mission.started = true;
+    mission.ringIndex = 1;
+    mission.ringsPassed = 1;
+    mission.rings[0].passed = true;
+    mission.score = 100;
+    mission.time = 42;
+    mission.message = 'Cincin 1 lewat! +100  •  Bahan bakar +6';
+    mission.messageUntil = 103;
     return;
   }
 

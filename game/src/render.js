@@ -366,9 +366,11 @@ function drawPlaneShadow(ctx, camera, plane, W, H) {
   ctx.restore();
 }
 
-// The plane itself, drawn in screen space: a red-and-white prop plane seen
-// from behind and above, banking with the roll, prop spinning.
-export function drawPlane(ctx, plane, W, H, time, blink) {
+// The plane itself, drawn in screen space: a prop plane seen from behind and
+// above, banking with the roll, prop spinning. `paint` is the garage paint
+// ({main, body}); the default red-white is the stock Cendrawasih-1 look.
+export function drawPlane(ctx, plane, W, H, time, blink, paint) {
+  const p = paint || { main: '#d23b2e', body: '#f7f4ea' };
   const cx = W * 0.5;
   const cy = H * 0.60 - plane.pitch * 1.4;
   const scale = 1 + Math.min(0.12, plane.speed * 0.001);
@@ -393,7 +395,7 @@ export function drawPlane(ctx, plane, W, H, time, blink) {
   ctx.fill();
   ctx.restore();
   // Main wing (seen from behind: spans the screen).
-  ctx.fillStyle = '#d23b2e';
+  ctx.fillStyle = p.main;
   ctx.beginPath();
   ctx.moveTo(-150, 6); ctx.lineTo(-34, -6); ctx.lineTo(34, -6); ctx.lineTo(150, 6);
   ctx.lineTo(138, 20); ctx.lineTo(30, 12); ctx.lineTo(-30, 12); ctx.lineTo(-138, 20);
@@ -405,7 +407,7 @@ export function drawPlane(ctx, plane, W, H, time, blink) {
   // Fuselage: wide at the tail (near camera, bottom) tapering to the nose.
   const fus = ctx.createLinearGradient(0, 70, 0, -96);
   fus.addColorStop(0, '#e8e4d8');
-  fus.addColorStop(0.55, '#f7f4ea');
+  fus.addColorStop(0.55, p.body);
   fus.addColorStop(1, '#d8d2c2');
   ctx.fillStyle = fus;
   ctx.beginPath();
@@ -417,7 +419,7 @@ export function drawPlane(ctx, plane, W, H, time, blink) {
   ctx.quadraticCurveTo(0, 82, -16, 74);
   ctx.closePath(); ctx.fill();
   // Red cheatline along the fuselage.
-  ctx.fillStyle = '#d23b2e';
+  ctx.fillStyle = p.main;
   ctx.beginPath();
   ctx.moveTo(-15, 62); ctx.lineTo(-11, -30); ctx.lineTo(-8, -30); ctx.lineTo(-11, 62);
   ctx.closePath(); ctx.fill();
@@ -433,11 +435,11 @@ export function drawPlane(ctx, plane, W, H, time, blink) {
   ctx.ellipse(0, -44, 10, 15, 0, 0, Math.PI * 2);
   ctx.fill();
   // Tail fin + stabilizers.
-  ctx.fillStyle = '#d23b2e';
+  ctx.fillStyle = p.main;
   ctx.beginPath();
   ctx.moveTo(-4, 66); ctx.lineTo(-6, 34); ctx.lineTo(-2, 30); ctx.lineTo(2, 30);
   ctx.lineTo(6, 34); ctx.lineTo(4, 66); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#b83226';
+  ctx.fillStyle = p.main;
   ctx.beginPath();
   ctx.moveTo(-52, 58); ctx.lineTo(-14, 50); ctx.lineTo(14, 50); ctx.lineTo(52, 58);
   ctx.lineTo(46, 66); ctx.lineTo(-46, 66); ctx.closePath(); ctx.fill();
@@ -453,6 +455,118 @@ export function drawPlane(ctx, plane, W, H, time, blink) {
   ctx.restore();
 }
 
+// Arcade entities: enemy planes, player bullets/missiles, enemy bullets and
+// the lock marker on the auto-locked target. All positions are projected
+// through the same camera as the world, so they sit correctly in the scene.
+export function drawArcade(ctx, game, W, H, time) {
+  const { camera, arcade } = game;
+  if (!arcade) return;
+  // Enemy bullets: red-orange glowing dots.
+  for (const b of arcade.ebullets) {
+    const p = project(camera, b.x, b.y, b.z, W, H);
+    if (!p) continue;
+    ctx.save();
+    ctx.fillStyle = '#ff5346';
+    ctx.shadowColor = '#ff5346';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(p.sx, p.sy, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  // Player shots: bullets are yellow dots, lasers cyan streaks, missiles
+  // orange dots with a smoke trail.
+  for (const b of arcade.bullets) {
+    const p = project(camera, b.x, b.y, b.z, W, H);
+    if (!p) continue;
+    ctx.save();
+    if (b.kind === 'laser') {
+      const tail = project(camera, b.x - b.vx * 0.06, b.y - b.vy * 0.06, b.z - b.vz * 0.06, W, H);
+      ctx.strokeStyle = '#57e6ff';
+      ctx.shadowColor = '#57e6ff';
+      ctx.shadowBlur = 8;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(tail ? tail.sx : p.sx, tail ? tail.sy : p.sy);
+      ctx.lineTo(p.sx, p.sy);
+      ctx.stroke();
+    } else if (b.kind === 'missile') {
+      ctx.fillStyle = '#ff9a3d';
+      ctx.shadowColor = '#ff9a3d';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, 5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#ffe14d';
+      ctx.shadowColor = '#ffe14d';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  // Enemies: small dark planes with red markings, oriented by heading.
+  for (const e of arcade.enemies) {
+    if (!e.alive) continue;
+    const p = project(camera, e.x, e.y, e.z, W, H);
+    if (!p || p.depth < 3) continue;
+    const scale = Math.max(0.25, Math.min(2.2, camera.focal / p.depth * 0.16));
+    const fwd = {
+      x: Math.sin(e.heading * DEG),
+      y: 0,
+      z: -Math.cos(e.heading * DEG),
+    };
+    const p2 = project(camera, e.x + fwd.x * 12, e.y, e.z + fwd.z * 12, W, H);
+    const ang = p2 ? Math.atan2(p2.sy - p.sy, p2.sx - p.sx) : 0;
+    ctx.save();
+    ctx.translate(p.sx, p.sy);
+    ctx.rotate(ang);
+    ctx.scale(scale, scale);
+    // Flash white for a moment when hit.
+    const body = e.hitFlash > 0 ? '#ffffff' : (e.type === 'fighter' ? '#3a3f46' : '#5a4632');
+    const mark = e.type === 'fighter' ? '#ff5346' : '#ff9a3d';
+    ctx.fillStyle = body;
+    ctx.beginPath(); // fuselage
+    ctx.moveTo(16, 0); ctx.lineTo(-10, -4); ctx.lineTo(-14, 0); ctx.lineTo(-10, 4);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = mark;
+    ctx.beginPath(); // wings
+    ctx.moveTo(2, -14); ctx.lineTo(6, 0); ctx.lineTo(-2, 0); ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(2, 14); ctx.lineTo(6, 0); ctx.lineTo(-2, 0); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    // HP ticks above fighters.
+    if (e.type === 'fighter' && e.hp < e.maxHp) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
+      ctx.fillRect(p.sx - 16, p.sy - 26 * scale - 8, 32, 5);
+      ctx.fillStyle = '#ff5346';
+      ctx.fillRect(p.sx - 16, p.sy - 26 * scale - 8, 32 * (e.hp / e.maxHp), 5);
+      ctx.restore();
+    }
+    // Lock marker: gold diamond + LOCK label on the auto-locked enemy.
+    if (arcade.lock === e) {
+      ctx.save();
+      ctx.strokeStyle = '#ffd34d';
+      ctx.lineWidth = 2;
+      ctx.shadowColor = '#ffd34d';
+      ctx.shadowBlur = 10;
+      const r = 26 * scale + 10;
+      ctx.beginPath();
+      ctx.moveTo(p.sx, p.sy - r); ctx.lineTo(p.sx + r, p.sy);
+      ctx.lineTo(p.sx, p.sy + r); ctx.lineTo(p.sx - r, p.sy);
+      ctx.closePath(); ctx.stroke();
+      ctx.fillStyle = '#ffd34d';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('LOCK', p.sx, p.sy - r - 8);
+      ctx.restore();
+    }
+  }
+}
+
 // Full frame: world + plane. HUD is drawn separately on top.
 export function drawWorld(ctx, game, W, H, time) {
   const { plane, mission, camera } = game;
@@ -462,10 +576,11 @@ export function drawWorld(ctx, game, W, H, time) {
   drawSea(ctx, camera, W, H, time);
   drawTerrain(ctx, camera, W, H);
   drawRunway(ctx, camera, W, H);
-  drawRings(ctx, camera, W, H, mission, time);
+  if (game.mode !== 'arcade') drawRings(ctx, camera, W, H, mission, time);
+  if (game.mode === 'arcade') drawArcade(ctx, game, W, H, time);
   drawPlaneShadow(ctx, camera, plane, W, H);
   const blink = Math.floor(time * 1.4) % 2 === 0;
-  drawPlane(ctx, plane, W, H, time, blink);
+  drawPlane(ctx, plane, W, H, time, blink, game.paint);
   // Speed streaks at high speed.
   if (plane.speed > 72 && !plane.onGround) {
     ctx.save();

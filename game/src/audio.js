@@ -108,5 +108,22 @@ export function createAudio() {
       tone(38, 1.0, 'square', 0.2, 0.05);
     },
     click() { tone(1200, 0.06, 'square', 0.08); },
+    shoot() {
+      tone(190, 0.09, 'square', 0.14);
+      tone(95, 0.07, 'sawtooth', 0.1, 0.01);
+    },
+    missile() {
+      tone(420, 0.25, 'sawtooth', 0.1);
+      tone(840, 0.3, 'sine', 0.08, 0.08);
+    },
+    hit() { tone(300, 0.08, 'square', 0.12); },
+    explosion() {
+      tone(70, 0.5, 'sawtooth', 0.3);
+      tone(45, 0.7, 'square', 0.2, 0.05);
+    },
+    coin() {
+      tone(1320, 0.08, 'sine', 0.12);
+      tone(1760, 0.12, 'sine', 0.1, 0.07);
+    },
   };
 }

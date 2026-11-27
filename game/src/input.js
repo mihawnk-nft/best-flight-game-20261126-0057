@@ -16,6 +16,7 @@ export function createInput(canvas) {
     ControlLeft: 'throttleDown', ControlRight: 'throttleDown',
     KeyG: 'gear', KeyR: 'restart', KeyP: 'pause', KeyM: 'mute',
     Space: 'brake', Enter: 'confirm', Escape: 'pause',
+    KeyB: 'brakeAlt', // brake in Arcade mode (Space is the trigger there)
   };
 
   const pressed = new Set(); // edge-triggered: consumed by the game each frame
@@ -71,6 +72,8 @@ export function createInput(canvas) {
       const out = {
         pitch, roll, throttle,
         brake: keys.has('brake'),
+        brakeAlt: keys.has('brakeAlt'),
+        pointerDown: state.pointerDown,
         pressed: new Set(pressed),
         mouseActive: state.mouseActive,
       };

@@ -82,3 +82,42 @@ export const SCORE = {
   timeBonusPerSecond: 2,
   fuelBonusPerUnit: 3,
 };
+
+// Arcade combat tuning: waves, enemies, coins. Enemy RNG is seeded per wave
+// (ARCADE_SEED + wave * 7919) so every Arcade run plays the same — the
+// courier mode stays deterministic, and so does Arcade.
+export const ARCADE = {
+  seedBase: 20261127,
+  // Waves: { drones, fighters } — fighters shoot back, drones don't.
+  waves: [
+    { drones: 4, fighters: 0 },
+    { drones: 3, fighters: 2 },
+    { drones: 4, fighters: 3 },
+  ],
+  waveIntroSeconds: 2.5,
+  waveClearPause: 2.5,
+  enemy: {
+    drone: { hp: 2, speed: 38, score: 100, coins: 25 },
+    fighter: { hp: 4, speed: 52, score: 200, coins: 50 },
+  },
+  waveClearCoins: [50, 75, 100],
+  waveClearScore: [150, 250, 400],
+  winBonusScore: 500,
+  winBonusCoins: 100,
+  lockConeDeg: 40, // auto-lock: nearest enemy ahead inside this half-angle
+  lockMaxDist: 1000,
+  bulletLife: 3, // seconds
+  bulletHitRadius: 16,
+  enemyBulletSpeed: 45,
+  enemyBulletDamage: 12,
+  enemyBulletRadius: 11,
+  collisionDamage: 25, // ramming an enemy
+  collisionRadius: 16,
+  fighterFireRange: 700,
+  fighterFireConeDeg: 30,
+  fighterFireInterval: [3.2, 4.7], // seconds between shots (seeded jitter)
+  // Coins from Courier mode (awarded at the end of a sortie).
+  courierCoinPerRing: 10,
+  courierCoinPerCenter: 5,
+  courierCoinLanding: 50,
+};

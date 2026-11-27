@@ -1,6 +1,6 @@
 // missions.js — sortie flow: which ring is next, pass detection, scoring and
 // the end-of-flight breakdown. No rendering here, only rules.
-import { CONFIG, SCORE } from './config.js';
+import { CONFIG, SCORE, ARCADE } from './config.js';
 import { buildRings, RUNWAY } from './world.js';
 import { landingQuality } from './physics.js';
 
@@ -50,7 +50,7 @@ export function missionUpdate(mission, plane, dt, now) {
       if (center) mission.centerPasses += 1;
       const gained = SCORE.ring + (center ? SCORE.ringCenterBonus : 0);
       mission.score += gained;
-      plane.fuel = Math.min(CONFIG.fuelCapacity, plane.fuel + CONFIG.fuelPerRing);
+      plane.fuel = Math.min(plane.fuelCapacity, plane.fuel + CONFIG.fuelPerRing);
       mission.message = center
         ? `Cincin ${ring.index + 1} — TENGAH SEMPURNA! +${gained}`
         : `Cincin ${ring.index + 1} lewat! +${gained}  •  Bahan bakar +${CONFIG.fuelPerRing}`;
@@ -68,8 +68,12 @@ export function missionUpdate(mission, plane, dt, now) {
 }
 
 // Called once when the plane touches down or crashes.
+// Also computes the coins this sortie earned (rings + landing).
 export function missionFinish(mission, plane) {
   mission.finished = true;
+  mission.coinsEarned = mission.ringsPassed * ARCADE.courierCoinPerRing
+    + mission.centerPasses * ARCADE.courierCoinPerCenter
+    + (plane.landed ? ARCADE.courierCoinLanding : 0);
   const breakdown = [];
   breakdown.push({ label: 'Cincin', value: mission.ringsPassed + ' / ' + mission.rings.length, points: mission.ringsPassed * SCORE.ring });
   breakdown.push({ label: 'Tengah sempurna', value: String(mission.centerPasses), points: mission.centerPasses * SCORE.ringCenterBonus });
@@ -88,6 +92,7 @@ export function missionFinish(mission, plane) {
   } else {
     breakdown.push({ label: 'Pendaratan', value: '—', points: 0 });
   }
+  breakdown.push({ label: 'Koin didapat', value: `+${mission.coinsEarned}`, points: 0 });
   mission.score = total;
   mission.breakdown = breakdown;
   return breakdown;
