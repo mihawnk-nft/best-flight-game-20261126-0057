@@ -32,6 +32,7 @@ export function createArcade() {
     enemies: [],
     bullets: [], // player shots {x,y,z,vx,vy,vz,life,damage,kind,target}
     ebullets: [], // enemy shots {x,y,z,vx,vy,vz,life}
+    explosions: [], // kill fireballs {x,y,z,age,life,parts[]}; drawn by render.js
     lock: null, // the auto-locked enemy (or null)
     score: 0,
     killScore: 0,
@@ -84,6 +85,36 @@ export function arcadeStart(arcade, now) {
   arcade.messageUntil = now + 3;
 }
 
+// Explosion on a kill: fireball + smoke + debris, built from the arcade's
+// seeded RNG so the same kill always bursts the same way. Parts carry their
+// own velocity; arcadeUpdate moves them, render.js draws them.
+export function spawnExplosion(arcade, x, y, z) {
+  const rng = arcade.rng;
+  const parts = [];
+  const mk = (kind, n, rMin, rMax, sMin, sMax, vMin, vMax) => {
+    for (let i = 0; i < n; i++) {
+      const th = rng() * Math.PI * 2;
+      const ph = Math.acos(rng() * 2 - 1);
+      const r = rMin + rng() * (rMax - rMin);
+      const ox = Math.sin(ph) * Math.cos(th) * r;
+      const oy = Math.cos(ph) * r * 0.7;
+      const oz = Math.sin(ph) * Math.sin(th) * r;
+      const v = vMin + rng() * (vMax - vMin);
+      const inv = r || 1;
+      parts.push({
+        x: x + ox, y: y + oy, z: z + oz,
+        vx: (ox / inv) * v, vy: (oy / inv) * v + (kind === 'smoke' ? 6 : 0), vz: (oz / inv) * v,
+        size: sMin + rng() * (sMax - sMin),
+        kind, tone: Math.floor(rng() * 3),
+      });
+    }
+  };
+  mk('fire', 12, 2, 12, 5, 10, 8, 22);
+  mk('smoke', 8, 6, 18, 9, 15, 3, 9);
+  mk('debris', 8, 2, 8, 2, 4, 22, 42);
+  return { x, y, z, age: 0, life: 1.1, parts };
+}
+
 function updateLock(arcade, plane) {
   const fwd = forwardVector(plane);
   let best = null, bestDist = Infinity;
@@ -121,6 +152,13 @@ export function arcadeUpdate(arcade, plane, weapon, dt, now, fireHeld, audio) {
   if (arcade.finished) return [];
   const events = [];
   arcade.time += dt;
+  // Explosions age in every wave state, so a last kill's fireball finishes
+  // during the 'clear'/'intro' pause instead of freezing mid-air.
+  for (const ex of arcade.explosions) {
+    ex.age += dt;
+    for (const p of ex.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; }
+  }
+  arcade.explosions = arcade.explosions.filter((ex) => ex.age <= ex.life);
   arcade.fireCooldown = Math.max(0, arcade.fireCooldown - dt);
 
   if (arcade.waveState === 'intro') {
@@ -196,6 +234,7 @@ export function arcadeUpdate(arcade, plane, weapon, dt, now, fireHeld, audio) {
           arcade.score += spec.score;
           arcade.killScore += spec.score;
           arcade.coins += spec.coins;
+          arcade.explosions.push(spawnExplosion(arcade, e.x, e.y, e.z));
           arcade.message = e.type === 'fighter'
             ? `Fighter jatuh! +${spec.score}  •  +${spec.coins} koin`
             : `Drone jatuh! +${spec.score}  •  +${spec.coins} koin`;
@@ -233,6 +272,7 @@ export function arcadeUpdate(arcade, plane, weapon, dt, now, fireHeld, audio) {
     // Ram the player.
     if (dist3(e, plane) < ARCADE.collisionRadius) {
       e.alive = false;
+      arcade.explosions.push(spawnExplosion(arcade, e.x, e.y, e.z));
       plane.hp = Math.max(0, plane.hp - ARCADE.collisionDamage);
       arcade.message = `Tabrakan! -${ARCADE.collisionDamage} HP`;
       arcade.messageUntil = now + 2;

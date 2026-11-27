@@ -491,6 +491,15 @@ export function drawArcade(ctx, game, W, H, time) {
       ctx.lineTo(p.sx, p.sy);
       ctx.stroke();
     } else if (b.kind === 'missile') {
+      const tail = project(camera, b.x - b.vx * 0.05, b.y - b.vy * 0.05, b.z - b.vz * 0.05, W, H);
+      ctx.strokeStyle = '#ff9a3d';
+      ctx.shadowColor = '#ff9a3d';
+      ctx.shadowBlur = 10;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(tail ? tail.sx : p.sx, tail ? tail.sy : p.sy);
+      ctx.lineTo(p.sx, p.sy);
+      ctx.stroke();
       ctx.fillStyle = '#ff9a3d';
       ctx.shadowColor = '#ff9a3d';
       ctx.shadowBlur = 12;
@@ -498,6 +507,16 @@ export function drawArcade(ctx, game, W, H, time) {
       ctx.arc(p.sx, p.sy, 5, 0, Math.PI * 2);
       ctx.fill();
     } else {
+      // Tracer streak so a bullet stream reads as shooting, not dots.
+      const tail = project(camera, b.x - b.vx * 0.05, b.y - b.vy * 0.05, b.z - b.vz * 0.05, W, H);
+      ctx.strokeStyle = '#ffe14d';
+      ctx.shadowColor = '#ffe14d';
+      ctx.shadowBlur = 8;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(tail ? tail.sx : p.sx, tail ? tail.sy : p.sy);
+      ctx.lineTo(p.sx, p.sy);
+      ctx.stroke();
       ctx.fillStyle = '#ffe14d';
       ctx.shadowColor = '#ffe14d';
       ctx.shadowBlur = 8;
@@ -564,6 +583,56 @@ export function drawArcade(ctx, game, W, H, time) {
       ctx.fillText('LOCK', p.sx, p.sy - r - 8);
       ctx.restore();
     }
+  }
+  // Explosions: a kill's fireball. The flash blooms then fades with age;
+  // fire parts glow, smoke puffs grow grey, debris flies out dark. Screen
+  // size scales with depth like everything else, so a close kill reads big.
+  for (const ex of arcade.explosions) {
+    const ageF = Math.min(1, ex.age / ex.life);
+    const fade = 1 - ageF;
+    // Draw order matters: smoke first (thin, so the fire stays on top),
+    // then the flash core, then fire, then debris last.
+    const drawPart = (p) => {
+      const pr = project(camera, p.x, p.y, p.z, W, H);
+      if (!pr) return;
+      const s = camera.focal / pr.depth;
+      ctx.save();
+      if (p.kind === 'smoke') {
+        ctx.globalAlpha = 0.32 * (1 - ageF * 0.5);
+        ctx.fillStyle = p.tone === 0 ? '#a8adb4' : '#7d828a';
+        ctx.beginPath(); ctx.arc(pr.sx, pr.sy, Math.max(1, p.size * s * (1 + ageF)), 0, Math.PI * 2); ctx.fill();
+      } else if (p.kind === 'fire') {
+        ctx.globalAlpha = Math.max(0, fade);
+        ctx.fillStyle = p.tone === 0 ? '#ffe14d' : p.tone === 1 ? '#ff9a3d' : '#ff5346';
+        ctx.shadowColor = '#ff9a3d';
+        ctx.shadowBlur = 12;
+        ctx.beginPath(); ctx.arc(pr.sx, pr.sy, Math.max(1, p.size * s * (1 + ageF)), 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.globalAlpha = Math.max(0, fade);
+        ctx.fillStyle = '#22262d';
+        ctx.beginPath(); ctx.arc(pr.sx, pr.sy, Math.max(1, p.size * s), 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    };
+    for (const p of ex.parts) if (p.kind === 'smoke') drawPart(p);
+    const c = project(camera, ex.x, ex.y, ex.z, W, H);
+    if (c) {
+      const s = camera.focal / c.depth;
+      const grow = 0.7 + ageF * 0.8;
+      ctx.save();
+      ctx.globalAlpha = 0.55 * fade;
+      ctx.fillStyle = '#ff7a1a';
+      ctx.shadowColor = '#ff9a3d';
+      ctx.shadowBlur = 30;
+      ctx.beginPath(); ctx.arc(c.sx, c.sy, 26 * s * grow, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.9 * fade;
+      ctx.fillStyle = '#ffe14d';
+      ctx.shadowBlur = 20;
+      ctx.beginPath(); ctx.arc(c.sx, c.sy, 13 * s * grow, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    for (const p of ex.parts) if (p.kind === 'fire') drawPart(p);
+    for (const p of ex.parts) if (p.kind === 'debris') drawPart(p);
   }
 }
 
